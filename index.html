@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kış Masalı — Profesyonel Kar Küresi</title>
+  <style>
+    :root {
+      --bg-1: #050a17;
+      --bg-2: #0c1932;
+      --bg-3: #162a4c;
+      --gold: #f5d27a;
+      --glass-border: rgba(255, 255, 255, 0.38);
+      --card-bg: rgba(10, 17, 33, 0.94);
+      --text: #f7f9fc;
+      --muted: #b7c4db;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 24%, var(--bg-3), var(--bg-2) 52%, var(--bg-1) 100%);
+      color: var(--text);
+      transition: background 1s ease;
+    }
+
+    #bgCanvas, #outerSnowCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #bgCanvas { z-index: 1; }
+    #outerSnowCanvas { z-index: 18; }
+
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: radial-gradient(circle at 50% 45%, #111d38 0%, #050811 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.75s ease, visibility 0.75s ease;
+    }
+    #introOverlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #introCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .intro-skip {
+      position: relative;
+      z-index: 2;
+      margin-top: 220px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: var(--text);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: min(94vw, 680px);
+      padding: 8px 12px;
+      border-radius: 20px;
+      background: rgba(9, 15, 29, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+    }
+
+    .theme-btn, .small-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .theme-btn.active, .small-pill.active {
+      background: linear-gradient(135deg, rgba(245, 210, 122, 0.32), rgba(184, 137, 46, 0.26));
+      border-color: var(--gold);
+      color: #fff5d6;
+    }
+
+    .counter-badge {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #ffeab3;
+      background: rgba(15, 22, 39, 0.8);
+      border: 1px solid rgba(245, 210, 122, 0.35);
+      display: none;
+    }
+    .counter-badge.visible { display: block; }
+
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: 22px;
+      padding-bottom: 66px;
+    }
+
+    .globe-wrap {
+      position: relative;
+      width: min(82vw, 375px);
+      height: min(82vw, 375px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease-out;
+    }
+    .globe-wrap.shake {
+      animation: globeShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+    @keyframes globeShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      15% { transform: rotate(-5deg) translateX(-5px) scale(1.02); }
+      35% { transform: rotate(5deg) translateX(5px) scale(1.02); }
+      55% { transform: rotate(-3.5deg) translateX(-3px); }
+      75% { transform: rotate(3.5deg) translateX(3px); }
+    }
+
+    .globe {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      cursor: pointer;
+      border: 2.5px solid var(--glass-border);
+      box-shadow:
+        inset 0 0 42px rgba(255, 255, 255, 0.25),
+        inset 0 24px 48px rgba(255, 255, 255, 0.16),
+        inset 0 -28px 50px rgba(10, 22, 48, 0.62),
+        0 22px 58px rgba(0, 0, 0, 0.62);
+    }
+
+    .globe-sky {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      transition: background 1s ease;
+    }
+    body.theme-aurora .globe-sky {
+      background: radial-gradient(circle at 48% 22%, #225a8a 0%, #102b4f 64%, #081326 100%);
+    }
+    body.theme-sunset .globe-sky {
+      background: radial-gradient(circle at 50% 34%, #ffc078 0%, #c85a6c 48%, #2a1c42 100%);
+    }
+    body.theme-xmas .globe-sky {
+      background: radial-gradient(circle at 50% 25%, #2b598f 0%, #13294b 64%, #091224 100%);
+    }
+
+    .diorama-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+    }
+
+    #innerSnowCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .portrait-medallion {
+      position: absolute;
+      top: 13%;
+      right: 13%;
+      z-index: 8;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(135deg, #ffe7a3, #cf9b34, #fff2c6);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 18px rgba(245, 210, 122, 0.45);
+      cursor: pointer;
+      animation: floatMedallion 4.2s ease-in-out infinite;
+    }
+    @keyframes floatMedallion {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-6px) rotate(2deg); }
+    }
+    .portrait-medallion img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+      border: 2px solid rgba(255, 250, 230, 0.88);
+    }
+    .medallion-heart {
+      position: absolute;
+      right: -3px;
+      bottom: -2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #e63956;
+      color: #fff;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+    }
+
+    .glass-shine {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 10;
+      background:
+        radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 26%, transparent 46%),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, transparent 42%, rgba(160, 215, 255, 0.16) 100%);
+    }
+
+    .clickable-prop { cursor: pointer; }
+    .house-bounce, .snowman-jump {
+      animation: miniHop 0.55s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes miniHop {
+      0%, 100% { transform: translateY(0) scale(1); }
+      40% { transform: translateY(-6px) scale(1.03); }
+    }
+
+    .base-row {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-top: -14px;
+      z-index: 14;
+    }
+
+    .pedestal {
+      width: min(76vw, 296px);
+      height: 58px;
+      border-radius: 18px 18px 26px 26px;
+      background: linear-gradient(180deg, #3f2a19 0%, #1e120b 65%, #120b07 100%);
+      border: 1.5px solid rgba(245, 210, 122, 0.48);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+    }
+
+    .brass-plate {
+      width: 100%;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ebd07c 0%, #b8872c 50%, #f4d98f 100%);
+      color: #241507;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .gift-box {
+      position: absolute;
+      right: -46px;
+      bottom: 2px;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ff4d6d, #b51738);
+      border: 1.5px solid rgba(255, 220, 150, 0.75);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+    }
+
+    .bottom-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      width: min(96vw, 760px);
+      padding: 8px 10px;
+      border-radius: 22px;
+      background: rgba(9, 15, 29, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(14px);
+    }
+
+    .dock-btn {
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dock-btn.active {
+      border-color: var(--gold);
+      background: rgba(245, 210, 122, 0.22);
+      color: #ffeab3;
+    }
+
+    .range-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .range-wrap input {
+      width: 66px;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(3, 7, 16, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: min(94vw, 440px);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--card-bg);
+      border: 1px solid rgba(245, 210, 122, 0.35);
+      border-radius: 22px;
+      padding: 20px;
+    }
+    .modal-card h3 {
+      font-size: 17px;
+      color: #ffe6a3;
+      margin-bottom: 10px;
+    }
+    .modal-card p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #e8eef9;
+      margin-bottom: 14px;
+      white-space: pre-line;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input, .field textarea {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 9px 12px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .field textarea { min-height: 76px; resize: vertical; }
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f5d27a, #c49231);
+      color: #1b1105;
+      border: none;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 11px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 13px;
+      border-radius: 11px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      top: 104px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 70;
+      background: rgba(20, 30, 52, 0.92);
+      border: 1px solid rgba(245, 210, 122, 0.45);
+      color: #fff3d1;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body class="theme-aurora">
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="outerSnowCanvas"></canvas>
+
+  <div id="introOverlay">
+    <canvas id="introCanvas"></canvas>
+    <button class="intro-skip" id="skipIntroBtn">Küreye Geç</button>
+  </div>
+
+  <div class="top-bar">
+    <button class="theme-btn active" data-theme="aurora">🌌 Kuzey Işıkları</button>
+    <button class="theme-btn" data-theme="sunset">🌅 Altın Batım</button>
+    <button class="theme-btn" data-theme="xmas">🎄 Yılbaşı Masalı</button>
+    <button class="small-pill" id="cycleBtn">🔄 Otomatik Döngü</button>
+  </div>
+
+  <div class="counter-badge" id="counterBadge"></div>
+  <div class="toast" id="toast"></div>
+
+  <main class="stage">
+    <div class="globe-wrap" id="globeWrap">
+      <div class="globe" id="globe" title="Dokun, sürükle veya salla">
+        <div class="globe-sky"></div>
+
+        <svg class="diorama-svg" viewBox="0 0 400 400">
+          <defs>
+            <linearGradient id="cabinWall" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#965a2d" />
+              <stop offset="100%" stop-color="#5c3214" />
+            </linearGradient>
+            <linearGradient id="stoneBase" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8b96a6" />
+              <stop offset="100%" stop-color="#555f6e" />
+            </linearGradient>
+            <linearGradient id="winGlow" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fff4b8" />
+              <stop offset="100%" stop-color="#ffaa2b" />
+            </linearGradient>
+            <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="70%" stop-color="#e3f0fc" />
+              <stop offset="100%" stop-color="#bfd9f2" />
+            </linearGradient>
+          </defs>
+
+          <!-- Uzak dağ sıraları -->
+          <polygon points="5,255 82,148 168,255" fill="rgba(185, 214, 242, 0.36)" />
+          <polygon points="118,255 225,132 338,255" fill="rgba(212, 232, 252, 0.48)" />
+          <polygon points="255,255 342,162 405,255" fill="rgba(175, 206, 236, 0.36)" />
+
+          <!-- Karlı tepe ve ön zemin -->
+          <path d="M 0 258 Q 148 224 295 254 Q 360 266 400 258 L 400 400 L 0 400 Z" fill="url(#hillGrad)" />
+          <path d="M 0 314 Q 200 286 400 318 L 400 400 L 0 400 Z" fill="#f8fcff" />
+
+          <!-- Taş patika -->
+          <ellipse cx="182" cy="272" rx="8" ry="3.5" fill="#9fb2c7" />
+          <ellipse cx="172" cy="285" rx="9" ry="4" fill="#9fb2c7" />
+          <ellipse cx="158" cy="300" rx="10" ry="4.5" fill="#9fb2c7" />
+
+          <!-- Donmuş dere ve ahşap köprü -->
+          <path d="M 92 344 Q 170 318 245 346 Q 292 364 338 348" fill="none" stroke="rgba(120, 204, 255, 0.82)" stroke-width="15" stroke-linecap="round" />
+          <path d="M 160 326 Q 196 312 232 326" fill="none" stroke="#6d3f1d" stroke-width="6.5" stroke-linecap="round" />
+
+          <!-- Sol çam ağaçları -->
+          <g transform="translate(78, 202)">
+            <rect x="-4" y="50" width="8" height="24" fill="#4a2810" />
+            <polygon points="0,0 -23,28 23,28" fill="#184d37" />
+            <polygon points="0,17 -28,46 28,46" fill="#1f6145" />
+            <polygon points="0,32 -33,58 33,58" fill="#267352" />
+            <path d="M -15 24 Q 0 19 15 24" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
+            <path d="M -21 41 Q 0 36 21 41" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" />
+          </g>
+
+          <!-- Sağ çam ağacı -->
+          <g transform="translate(318, 212)">
+            <rect x="-3.5" y="44" width="7" height="22" fill="#4a2810" />
+            <polygon points="0,0 -19,25 19,25" fill="#184d37" />
+            <polygon points="0,15 -24,42 24,42" fill="#1f6145" />
+            <path d="M -13 22 Q 0 17 13 22" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" />
+          </g>
+
+          <!-- Sokak lambası -->
+          <g transform="translate(124, 224)">
+            <rect x="-2" y="14" width="4" height="38" fill="#2b3440" />
+            <ellipse cx="0" cy="52" rx="7" ry="2.5" fill="#2b3440" />
+            <circle cx="0" cy="10" r="14" fill="rgba(255, 220, 120, 0.28)" />
+            <polygon points="-6,14 6,14 4,5 -4,5" fill="#ffe699" stroke="#2b3440" stroke-width="1.5" />
+            <polygon points="-8,5 8,5 0,0" fill="#2b3440" />
+          </g>
+
+          <!-- Taş ve ahşap dokulu dağ evi -->
+          <g id="cabinGroup" class="clickable-prop" transform="translate(144, 162)">
+            <ellipse cx="56" cy="90" rx="55" ry="8" fill="rgba(135, 170, 205, 0.46)" />
+            <!-- Taş temel -->
+            <rect x="8" y="74" width="92" height="15" rx="3" fill="url(#stoneBase)" />
+            <!-- Baca -->
+            <rect x="76" y="-14" width="16" height="34" rx="2" fill="#6d6875" />
+            <rect x="73" y="-17" width="22" height="5" rx="2" fill="#8d99ae" />
+            <!-- Ahşap duvar ve tomruk çizgileri -->
+            <rect x="10" y="24" width="88" height="52" rx="3" fill="url(#cabinWall)" />
+            <line x1="10" y1="36" x2="98" y2="36" stroke="#47240d" stroke-width="1.4" />
+            <line x1="10" y1="48" x2="98" y2="48" stroke="#47240d" stroke-width="1.4" />
+            <line x1="10" y1="60" x2="98" y2="60" stroke="#47240d" stroke-width="1.4" />
+            <!-- Karlı çatı -->
+            <polygon points="2,28 54,-8 106,28" fill="#4a2511" />
+            <polygon points="0,27 54,-11 108,27 98,32 54,2 10,32" fill="#f6faff" />
+            <!-- Kapı -->
+            <rect x="24" y="48" width="20" height="40" rx="3" fill="#3d1e0d" />
+            <circle cx="40" cy="69" r="2.2" fill="#ffd166" />
+            <!-- Işıklı pencere -->
+            <rect x="56" y="40" width="28" height="24" rx="3" fill="url(#winGlow)" stroke="#3d1e0d" stroke-width="2.5" />
+            <line x1="70" y1="40" x2="70" y2="64" stroke="#3d1e0d" stroke-width="2" />
+            <line x1="56" y1="52" x2="84" y2="52" stroke="#3d1e0d" stroke-width="2" />
+          </g>
+
+          <!-- Kardan adam -->
+          <g id="snowmanGroup" class="clickable-prop" transform="translate(264, 276)">
+            <ellipse cx="0" cy="40" rx="18" ry="5" fill="rgba(140, 175, 210, 0.42)" />
+            <circle cx="0" cy="24" r="16" fill="#ffffff" stroke="#c8dcf0" stroke-width="1.5" />
+            <circle cx="0" cy="4" r="11.5" fill="#ffffff" stroke="#c8dcf0" stroke-width="1.5" />
+            <line x1="-11" y1="3" x2="-23" y2="-5" stroke="#5c3316" stroke-width="2.5" stroke-linecap="round" />
+            <line x1="11" y1="3" x2="23" y2="-6" stroke="#5c3316" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="-10" y="13" width="20" height="4.5" rx="2" fill="#e63956" />
+            <rect x="-12" y="-8" width="24" height="3" rx="1.5" fill="#1d2d44" />
+            <rect x="-8" y="-19" width="16" height="12" rx="2" fill="#1d2d44" />
+            <circle cx="-4" cy="2" r="1.5" fill="#111" />
+            <circle cx="4" cy="2" r="1.5" fill="#111" />
+            <polygon points="0,4 9,6 0,8" fill="#ff7b00" />
+          </g>
+
+          <!-- Gizli mektup -->
+          <g id="secretLetter" class="clickable-prop" transform="translate(122, 338)">
+            <rect x="-12" y="-8" width="24" height="16" rx="2.5" fill="#fff6dc" stroke="#c9963b" stroke-width="1.5" transform="rotate(-12)" />
+            <polyline points="-10,-6 0,1 10,-6" fill="none" stroke="#c9963b" stroke-width="1.4" transform="rotate(-12)" />
+            <circle cx="9" cy="-7" r="3" fill="#ffd166" />
+          </g>
+        </svg>
+
+        <canvas id="innerSnowCanvas" width="375" height="375"></canvas>
+
+        <div class="portrait-medallion" id="portraitMedallion" title="Özel notu açmak için tıkla">
+          <img id="medallionImg" alt="Anı Portresi" />
+          <div class="medallion-heart">♥</div>
+        </div>
+
+        <div class="glass-shine"></div>
+      </div>
+    </div>
+
+    <div class="base-row">
+      <div class="pedestal">
+        <div class="brass-plate" id="brassPlate" title="Düzenlemek için tıkla">Kış Masalı — Sonsuz Kar</div>
+      </div>
+      <button class="gift-box" id="giftBox" title="Sürpriz hediye kutusu">🎁</button>
+    </div>
+  </main>
+
+  <nav class="bottom-dock">
+    <button class="dock-btn" id="shakeBtn">❄️ Kar Yağdır</button>
+    <button class="dock-btn" id="musicBtn">🎵 Müzik: Aç</button>
+    <button class="dock-btn" id="melodyBtn">🎼 Melodi: 1</button>
+    <div class="range-wrap">
+      <span>Kar</span>
+      <input type="range" id="snowIntensity" min="0.2" max="2.4" step="0.1" value="1.2" />
+    </div>
+    <button class="dock-btn" id="wishBtn">🏮 Dilek Tut</button>
+    <button class="dock-btn" id="customizeBtn">✨ Özelleştir</button>
+    <button class="dock-btn" id="postcardBtn">🖼️ Kartpostal</button>
+  </nav>
+
+  <div class="modal-backdrop" id="infoModal">
+    <div class="modal-card">
+      <h3 id="infoTitle">Not</h3>
+      <p id="infoBody"></p>
+      <div id="infoExtra"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="closeInfoBtn">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="customModal">
+    <div class="modal-card">
+      <h3>Kar Küresini Özelleştir</h3>
+      <div class="field">
+        <label>Açılış Mesajı</label>
+        <input type="text" id="inpIntro" maxlength="26" value="Senin İçin..." />
+      </div>
+      <div class="field">
+        <label>Kaide Plaka Yazısı</label>
+        <input type="text" id="inpPlate" maxlength="42" value="Kış Masalı — Sonsuz Kar" />
+      </div>
+      <div class="field">
+        <label>Fotoğraf / Mektup Sevgi Notu</label>
+        <textarea id="inpLoveNote">Bu kar küresindeki her kar tanesi gibi, seninle geçen her an da içimi ısıtıyor.</textarea>
+      </div>
+      <div class="field">
+        <label>Gizli Mektup Notu</label>
+        <textarea id="inpLetterNote">Karların altında saklı küçük bir sır: İyi ki varsın ve bu kış masalı seninle çok daha güzel.</textarea>
+      </div>
+      <div class="field">
+        <label>Hediye Kutusu Sürpriz Notu</label>
+        <textarea id="inpGiftNote">Küçük bir sürpriz kutusu: Birlikte nice karlı gecelere ve güzel anılara!</textarea>
+      </div>
+      <div class="field">
+        <label>Özel Tarih</label>
+        <input type="date" id="inpDate" />
+      </div>
+      <div class="field">
+        <label>Portre Fotoğrafı Seç (IMG_1060.png vb.)</label>
+        <input type="file" id="inpPhoto" accept="image/*" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="copyLinkBtn">🔗 Özel Linki Kopyala</button>
+        <button class="btn-ghost" id="closeCustomBtn">Vazgeç</button>
+        <button class="btn-gold" id="saveCustomBtn">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_PORTRAIT = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffd89b"/>
+            <stop offset="50%" stop-color="#e5989b"/>
+            <stop offset="100%" stop-color="#6d597a"/>
+          </linearGradient>
+        </defs>
+        <rect width="200" height="200" fill="url(#g)"/>
+        <circle cx="100" cy="78" r="34" fill="#fff1e6"/>
+        <path d="M 38 186 Q 100 124 162 186 Z" fill="#fff1e6"/>
+        <circle cx="88" cy="75" r="3.5" fill="#2b2d42"/>
+        <circle cx="112" cy="75" r="3.5" fill="#2b2d42"/>
+        <path d="M 90 90 Q 100 98 110 90" fill="none" stroke="#c9184a" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    `);
+
+    const state = {
+      introText: "Senin İçin...",
+      plateText: "Kış Masalı — Sonsuz Kar",
+      loveNote: "Bu kar küresindeki her kar tanesi gibi, seninle geçen her an da içimi ısıtıyor.",
+      letterNote: "Karların altında saklı küçük bir sır: İyi ki varsın ve bu kış masalı seninle çok daha güzel.",
+      giftNote: "Küçük bir sürpriz kutusu: Birlikte nice karlı gecelere ve güzel anılara!",
+      specialDate: "",
+      portraitSrc: FALLBACK_PORTRAIT,
+      snowFactor: 1.2,
+      theme: "aurora",
+      autoCycle: false,
+      melodyIndex: 0
+    };
+
+    const medallionImg = document.getElementById("medallionImg");
+    const brassPlate = document.getElementById("brassPlate");
+    const counterBadge = document.getElementById("counterBadge");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function setTheme(name) {
+      state.theme = name;
+      document.body.className = "theme-" + name;
+      document.querySelectorAll(".theme-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.theme === name);
+      });
+    }
+
+    function updateDateCounter() {
+      if (!state.specialDate) {
+        counterBadge.classList.remove("visible");
+        return;
+      }
+      const target = new Date(state.specialDate + "T00:00:00");
+      if (isNaN(target.getTime())) return;
+      const diffMs = Date.now() - target.getTime();
+      const absDays = Math.floor(Math.abs(diffMs) / 86400000);
+      const absHours = Math.floor((Math.abs(diffMs) % 86400000) / 3600000);
+      counterBadge.textContent = diffMs >= 0
+        ? `⏳ Özel günden bu yana: ${absDays} gün ${absHours} saat`
+        : `✨ Özel güne kalan: ${absDays} gün ${absHours} saat`;
+      counterBadge.classList.add("visible");
+    }
+
+    const bgCanvas = document.getElementById("bgCanvas");
+    const bgCtx = bgCanvas.getContext("2d");
+    const outerSnowCanvas = document.getElementById("outerSnowCanvas");
+    const outerCtx = outerSnowCanvas.getContext("2d");
+    const innerSnowCanvas = document.getElementById("innerSnowCanvas");
+    const innerCtx = innerSnowCanvas.getContext("2d");
+
+    let W = 0, H = 0;
+    const stars = [];
+    const lanterns = [];
+    const shootingStars = [];
+    const outerFlakes = [];
+    const innerFlakes = [];
+    const sparkles = [];
+
+    function resizeAll() {
+      W = bgCanvas.width = outerSnowCanvas.width = window.innerWidth;
+      H = bgCanvas.height = outerSnowCanvas.height = window.innerHeight;
+
+      const wrap = document.getElementById("globeWrap");
+      const size = Math.max(220, Math.floor(wrap.clientWidth || 375));
+      innerSnowCanvas.width = size;
+      innerSnowCanvas.height = size;
+
+      if (stars.length === 0) {
+        for (let i = 0; i < 85; i++) {
+          stars.push({
+            x: Math.random(),
+            y: Math.random() * 0.75,
+            r: Math.random() * 1.5 + 0.5,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+      if (outerFlakes.length === 0) {
+        for (let i = 0; i < 75; i++) {
+          outerFlakes.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 2.4 + 1,
+            vy: Math.random() * 0.9 + 0.45,
+            vx: (Math.random() - 0.5) * 0.5,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+      if (innerFlakes.length === 0) {
+        for (let i = 0; i < 120; i++) {
+          innerFlakes.push({
+            x: Math.random() * size,
+            y: Math.random() * size,
+            r: Math.random() * 3.1 + 1.3,
+            vy: Math.random() * 1.4 + 0.7,
+            vx: (Math.random() - 0.5) * 0.8,
+            phase: Math.random() * Math.PI * 2,
+            boostVy: 0,
+            boostVx: 0
+          });
+        }
+      }
+    }
+
+    function triggerSnowBurst(power = 1) {
+      const globeWrap = document.getElementById("globeWrap");
+      globeWrap.classList.remove("shake");
+      void globeWrap.offsetWidth;
+      globeWrap.classList.add("shake");
+
+      for (const f of innerFlakes) {
+        f.boostVy = (Math.random() * 4.2 + 2.0) * power;
+        f.boostVx = (Math.random() - 0.5) * 6.2 * power;
+      }
+
+      const cx = innerSnowCanvas.width / 2;
+      const cy = innerSnowCanvas.height / 2;
+      for (let i = 0; i < 24; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 3.2 + 1.2;
+        sparkles.push({
+          x: cx + (Math.random() - 0.5) * 70,
+          y: cy + (Math.random() - 0.5) * 70,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2,
+          life: 1,
+          size: Math.random() * 3.2 + 1.8
+        });
+      }
+    }
+
+    function spawnLantern(wishText = "") {
+      lanterns.push({
+        x: W * (0.2 + Math.random() * 0.6),
+        y: H * 0.88,
+        vy: 0.75 + Math.random() * 0.45,
+        sway: Math.random() * Math.PI * 2,
+        alpha: 1,
+        text: wishText
+      });
+      shootingStars.push({
+        x: W * (0.15 + Math.random() * 0.5),
+        y: H * 0.12,
+        vx: 7.5,
+        vy: 3.4,
+        life: 1
+      });
+    }
+
+    const introCanvas = document.getElementById("introCanvas");
+    const introCtx = introCanvas.getContext("2d");
+    const introOverlay = document.getElementById("introOverlay");
+    let introActive = true;
+    let introParticles = [];
+
+    function buildIntroParticles() {
+      introCanvas.width = window.innerWidth;
+      introCanvas.height = window.innerHeight;
+      const off = document.createElement("canvas");
+      off.width = introCanvas.width;
+      off.height = introCanvas.height;
+      const octx = off.getContext("2d");
+      const fontSize = Math.min(52, Math.max(26, Math.floor(introCanvas.width / 13)));
+      octx.fillStyle = "#fff";
+      octx.font = `700 ${fontSize}px -apple-system, sans-serif`;
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(state.introText, off.width / 2, off.height * 0.44);
+
+      const img = octx.getImageData(0, 0, off.width, off.height).data;
+      const targets = [];
+      const step = Math.max(4, Math.floor(fontSize / 11));
+      for (let y = 0; y < off.height; y += step) {
+        for (let x = 0; x < off.width; x += step) {
+          if (img[(y * off.width + x) * 4 + 3] > 140) {
+            targets.push({ x, y });
+          }
+        }
+      }
+
+      introParticles = targets.slice(0, 420).map(t => ({
+        x: Math.random() * introCanvas.width,
+        y: Math.random() * introCanvas.height,
+        tx: t.x,
+        ty: t.y,
+        r: Math.random() * 2.1 + 1.2
+      }));
+    }
+
+    function finishIntro() {
+      if (!introActive) return;
+      introActive = false;
+      introOverlay.classList.add("hidden");
+    }
+
+    document.getElementById("skipIntroBtn").addEventListener("click", finishIntro);
+    setTimeout(finishIntro, 2800);
+
+    let audioCtx = null;
+    let musicTimer = null;
+    let musicPlaying = false;
+    let noteStep = 0;
+
+    const MELODIES = [
+      [659.25, 783.99, 987.77, 880.00, 783.99, 659.25, 587.33, 783.99],
+      [440.00, 523.25, 587.33, 659.25, 698.46, 659.25, 587.33, 523.25],
+      [783.99, 880.00, 783.99, 659.25, 783.99, 880.00, 783.99, 659.25]
+    ];
+
+    function playBellNote(freq) {
+      if (!audioCtx || !freq) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.0);
+    }
+
+    function toggleMusic() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      musicPlaying = !musicPlaying;
+      const btn = document.getElementById("musicBtn");
+      if (musicPlaying) {
+        btn.textContent = "🎵 Müzik: Kapat";
+        btn.classList.add("active");
+        noteStep = 0;
+        playBellNote(MELODIES[state.melodyIndex][0]);
+        musicTimer = setInterval(() => {
+          noteStep = (noteStep + 1) % MELODIES[state.melodyIndex].length;
+          playBellNote(MELODIES[state.melodyIndex][noteStep]);
+        }, 520);
+      } else {
+        btn.textContent = "🎵 Müzik: Aç";
+        btn.classList.remove("active");
+        clearInterval(musicTimer);
+      }
+    }
+
+    document.getElementById("musicBtn").addEventListener("click", toggleMusic);
+    document.getElementById("melodyBtn").addEventListener("click", () => {
+      state.melodyIndex = (state.melodyIndex + 1) % MELODIES.length;
+      document.getElementById("melodyBtn").textContent = `🎼 Melodi: ${state.melodyIndex + 1}`;
+      showToast(`Melodi ${state.melodyIndex + 1} seçildi`);
+    });
+
+    let t = 0;
+    function frame() {
+      t += 0.016;
+
+      bgCtx.clearRect(0, 0, W, H);
+      for (const s of stars) {
+        const alpha = 0.35 + 0.65 * Math.sin(t * 2.2 + s.phase);
+        bgCtx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+        bgCtx.beginPath();
+        bgCtx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        bgCtx.fill();
+      }
+
+      for (let i = lanterns.length - 1; i >= 0; i--) {
+        const l = lanterns[i];
+        l.y -= l.vy;
+        l.x += Math.sin(t * 1.5 + l.sway) * 0.6;
+        l.alpha -= 0.0022;
+        if (l.alpha <= 0 || l.y < -40) {
+          lanterns.splice(i, 1);
+          continue;
+        }
+        bgCtx.save();
+        bgCtx.globalAlpha = l.alpha;
+        bgCtx.fillStyle = "#ffbe55";
+        bgCtx.fillRect(l.x - 7, l.y - 8, 14, 16);
+        if (l.text) {
+          bgCtx.font = "12px sans-serif";
+          bgCtx.fillStyle = "#ffe8a3";
+          bgCtx.textAlign = "center";
+          bgCtx.fillText(l.text, l.x, l.y - 14);
+        }
+        bgCtx.restore();
+      }
+
+      for (let i = shootingStars.length - 1; i >= 0; i--) {
+        const st = shootingStars[i];
+        st.x += st.vx;
+        st.y += st.vy;
+        st.life -= 0.025;
+        if (st.life <= 0) {
+          shootingStars.splice(i, 1);
+          continue;
+        }
+        bgCtx.strokeStyle = `rgba(255, 248, 210, ${st.life})`;
+        bgCtx.lineWidth = 2;
+        bgCtx.beginPath();
+        bgCtx.moveTo(st.x, st.y);
+        bgCtx.lineTo(st.x - st.vx * 5, st.y - st.vy * 5);
+        bgCtx.stroke();
+      }
+
+      outerCtx.clearRect(0, 0, W, H);
+      for (const f of outerFlakes) {
+        f.y += f.vy * Math.max(0.4, state.snowFactor * 0.65);
+        f.x += f.vx + Math.sin(t * 1.2 + f.phase) * 0.4;
+        if (f.y > H + 10) {
+          f.y = -10;
+          f.x = Math.random() * W;
+        }
+        outerCtx.fillStyle = "rgba(255, 255, 255, 0.52)";
+        outerCtx.beginPath();
+        outerCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        outerCtx.fill();
+      }
+
+      const sw = innerSnowCanvas.width;
+      const sh = innerSnowCanvas.height;
+      innerCtx.clearRect(0, 0, sw, sh);
+      innerCtx.save();
+      innerCtx.beginPath();
+      innerCtx.arc(sw / 2, sh / 2, sw / 2 - 2, 0, Math.PI * 2);
+      innerCtx.clip();
+
+      const count = Math.min(innerFlakes.length, Math.floor(85 * state.snowFactor));
+      for (let i = 0; i < count; i++) {
+        const f = innerFlakes[i];
+        f.y += (f.vy + f.boostVy) * Math.max(0.5, state.snowFactor * 0.9);
+        f.x += f.vx + Math.sin(t * 1.6 + f.phase) * 0.65 + f.boostVx;
+        f.boostVy *= 0.94;
+        f.boostVx *= 0.94;
+        if (f.y > sh + 10) {
+          f.y = -10;
+          f.x = Math.random() * sw;
+        }
+        if (f.x < -10) f.x = sw + 10;
+        if (f.x > sw + 10) f.x = -10;
+
+        innerCtx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        innerCtx.beginPath();
+        innerCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        innerCtx.fill();
+      }
+
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const sp = sparkles[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.05;
+        sp.life -= 0.022;
+        if (sp.life <= 0) {
+          sparkles.splice(i, 1);
+          continue;
+        }
+        innerCtx.fillStyle = `rgba(255, 215, 110, ${sp.life})`;
+        innerCtx.beginPath();
+        innerCtx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+        innerCtx.fill();
+      }
+      innerCtx.restore();
+
+      if (introActive) {
+        introCtx.clearRect(0, 0, introCanvas.width, introCanvas.height);
+        for (const p of introParticles) {
+          p.x += (p.tx - p.x) * 0.08;
+          p.y += (p.ty - p.y) * 0.08;
+          introCtx.fillStyle = "rgba(240, 248, 255, 0.92)";
+          introCtx.beginPath();
+          introCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          introCtx.fill();
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    const globe = document.getElementById("globe");
+    let dragStartX = null;
+
+    globe.addEventListener("pointerdown", e => { dragStartX = e.clientX; });
+    globe.addEventListener("pointermove", e => {
+      if (dragStartX !== null && Math.abs(e.clientX - dragStartX) > 35) {
+        dragStartX = e.clientX;
+        triggerSnowBurst(1.2);
+      }
+    });
+    globe.addEventListener("pointerup", e => {
+      if (dragStartX !== null && Math.abs(e.clientX - dragStartX) < 12) {
+        triggerSnowBurst(1.25);
+      }
+      dragStartX = null;
+    });
+
+    document.getElementById("shakeBtn").addEventListener("click", () => triggerSnowBurst(1.4));
+    document.getElementById("snowIntensity").addEventListener("input", e => {
+      state.snowFactor = parseFloat(e.target.value);
+    });
+
+    document.getElementById("cabinGroup").addEventListener("click", e => {
+      e.stopPropagation();
+      const g = e.currentTarget;
+      g.classList.remove("house-bounce");
+      void g.offsetWidth;
+      g.classList.add("house-bounce");
+      showToast("Şömine ısındı ✨");
+    });
+
+    document.getElementById("snowmanGroup").addEventListener("click", e => {
+      e.stopPropagation();
+      const g = e.currentTarget;
+      g.classList.remove("snowman-jump");
+      void g.offsetWidth;
+      g.classList.add("snowman-jump");
+      triggerSnowBurst(0.8);
+      showToast("Kardan adam selam verdi ⛄");
+    });
+
+    const infoModal = document.getElementById("infoModal");
+    function openInfo(title, body, extraHtml = "") {
+      document.getElementById("infoTitle").textContent = title;
+      document.getElementById("infoBody").textContent = body;
+      document.getElementById("infoExtra").innerHTML = extraHtml;
+      infoModal.classList.add("open");
+    }
+    document.getElementById("closeInfoBtn").addEventListener("click", () => infoModal.classList.remove("open"));
+
+    document.getElementById("portraitMedallion").addEventListener("click", e => {
+      e.stopPropagation();
+      openInfo("Özel Not", state.loveNote);
+    });
+
+    document.getElementById("secretLetter").addEventListener("click", e => {
+      e.stopPropagation();
+      openInfo("Kar Altındaki Mektup", state.letterNote);
+    });
+
+    document.getElementById("giftBox").addEventListener("click", () => {
+      triggerSnowBurst(1.1);
+      openInfo("Sürpriz Hediye Kutusu", state.giftNote);
+    });
+
+    document.getElementById("wishBtn").addEventListener("click", () => {
+      openInfo(
+        "Gökyüzüne Dilek Gönder",
+        "Bir dilek yaz ve fenerini yıldızlara doğru uğurla:",
+        `<div class="field"><input type="text" id="wishInput" maxlength="40" placeholder="Dileğini yaz..." /></div>
+         <div class="modal-actions"><button class="btn-gold" id="sendWishBtn">Feneri Uçur</button></div>`
+      );
+      document.getElementById("sendWishBtn").addEventListener("click", () => {
+        const val = document.getElementById("wishInput").value.trim() || "Mutluluk";
+        spawnLantern(val);
+        infoModal.classList.remove("open");
+        showToast("Dilek fenerin yükseldi 🏮");
+      });
+    });
+
+    document.querySelectorAll(".theme-btn").forEach(btn => {
+      btn.addEventListener("click", () => setTheme(btn.dataset.theme));
+    });
+
+    const themesOrder = ["aurora", "sunset", "xmas"];
+    setInterval(() => {
+      if (!state.autoCycle) return;
+      setTheme(themesOrder[(themesOrder.indexOf(state.theme) + 1) % themesOrder.length]);
+    }, 9000);
+
+    document.getElementById("cycleBtn").addEventListener("click", e => {
+      state.autoCycle = !state.autoCycle;
+      e.currentTarget.classList.toggle("active", state.autoCycle);
+      showToast(state.autoCycle ? "Otomatik tema döngüsü açıldı" : "Otomatik tema döngüsü kapandı");
+    });
+
+    const customModal = document.getElementById("customModal");
+    function openCustom() { customModal.classList.add("open"); }
+    document.getElementById("customizeBtn").addEventListener("click", openCustom);
+    brassPlate.addEventListener("click", openCustom);
+    document.getElementById("closeCustomBtn").addEventListener("click", () => customModal.classList.remove("open"));
+
+    document.getElementById("inpPhoto").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.portraitSrc = reader.result;
+        medallionImg.src = state.portraitSrc;
+        showToast("Fotoğraf küre içindeki madalyona eklendi");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("saveCustomBtn").addEventListener("click", () => {
+      state.introText = document.getElementById("inpIntro").value.trim() || "Senin İçin...";
+      state.plateText = document.getElementById("inpPlate").value.trim() || "Kış Masalı — Sonsuz Kar";
+      state.loveNote = document.getElementById("inpLoveNote").value.trim();
+      state.letterNote = document.getElementById("inpLetterNote").value.trim();
+      state.giftNote = document.getElementById("inpGiftNote").value.trim();
+      state.specialDate = document.getElementById("inpDate").value;
+      brassPlate.textContent = state.plateText;
+      updateDateCounter();
+      buildIntroParticles();
+      customModal.classList.remove("open");
+      showToast("Ayarlar kaydedildi");
+    });
+
+    document.getElementById("copyLinkBtn").addEventListener("click", () => {
+      const url = new URL(location.href.split("?")[0]);
+      url.searchParams.set("intro", document.getElementById("inpIntro").value.trim());
+      url.searchParams.set("plate", document.getElementById("inpPlate").value.trim());
+      url.searchParams.set("theme", state.theme);
+      navigator.clipboard?.writeText(url.toString());
+      showToast("Özel link kopyalandı 🔗");
+    });
+
+    document.getElementById("postcardBtn").addEventListener("click", () => {
+      const pc = document.createElement("canvas");
+      pc.width = 900;
+      pc.height = 1100;
+      const pctx = pc.getContext("2d");
+      pctx.fillStyle = "#0b162b";
+      pctx.fillRect(0, 0, pc.width, pc.height);
+
+      pctx.save();
+      pctx.beginPath();
+      pctx.arc(450, 480, 270, 0, Math.PI * 2);
+      pctx.clip();
+      pctx.fillStyle = "#244778";
+      pctx.fillRect(180, 210, 540, 540);
+      pctx.fillStyle = "#ffffff";
+      pctx.beginPath();
+      pctx.ellipse(450, 720, 320, 110, 0, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.fillStyle = "#6e3f1d";
+      pctx.fillRect(395, 510, 110, 78);
+      pctx.fillStyle = "#ffe07d";
+      pctx.fillRect(462, 528, 30, 26);
+      pctx.restore();
+
+      pctx.strokeStyle = "rgba(255,255,255,0.55)";
+      pctx.lineWidth = 4;
+      pctx.beginPath();
+      pctx.arc(450, 480, 270, 0, Math.PI * 2);
+      pctx.stroke();
+
+      pctx.fillStyle = "#e7c26b";
+      pctx.fillRect(220, 775, 460, 54);
+      pctx.fillStyle = "#1d1208";
+      pctx.font = "bold 24px sans-serif";
+      pctx.textAlign = "center";
+      pctx.fillText(state.plateText, 450, 810);
+
+      const link = document.createElement("a");
+      link.download = "kar-kuresi-kartpostal.png";
+      link.href = pc.toDataURL("image/png");
+      link.click();
+      showToast("Kartpostal indirildi 🖼️");
+    });
+
+    window.addEventListener("resize", () => {
+      resizeAll();
+      buildIntroParticles();
+    });
+
+    medallionImg.src = state.portraitSrc;
+    resizeAll();
+    buildIntroParticles();
+    frame();
+  </script>
+</body>
+</html>
